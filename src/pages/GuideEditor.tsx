@@ -32,7 +32,7 @@ import { useAuthored, useAuthoredVersion } from '../data/authored';
 import { pageLabel, readImage, readiness, spotLabel, uid } from '../data/authoring';
 import { blocksFromClipboard, blocksFromHtml, blocksFromText, headingCount, splitIntoSteps, takeTitle } from '../data/importDoc';
 import { GUIDES, guideById, type Block, type Guide, type Section, type Shot } from '../data/guides';
-import { featureBySlug, featurePath, groupById } from '../data/nav';
+import { GROUPS, featureBySlug, featurePath, groupById, type Feature } from '../data/nav';
 import { go, type Route } from '../lib/router';
 import { readMinutes } from '../help/Article';
 import { guideFrames } from '../help/GuideBlocks';
@@ -52,6 +52,7 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
   const saveDraft = useAuthored((s) => s.saveDraft);
   const publish = useAuthored((s) => s.publish);
   const discard = useAuthored((s) => s.discardDraft);
+  const moveDraft = useAuthored((s) => s.moveDraft);
   const setPreview = useAuthored((s) => s.setPreview);
   const setPicking = useAuthored((s) => s.setPicking);
   const openHelp = useStore((s) => s.openHelp);
@@ -62,9 +63,16 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
   const leaving = useRef(false);
   const [undo, setUndo] = useState<Guide | null>(null);
 
+  useEffect(() => {
+    leaving.current = false;
+  }, [id]);
+
   // Editing a guide that's already live starts a draft from it; anything else goes through New guide.
   useEffect(() => {
     if (draft || !f || leaving.current) return;
+    // its draft was moved to another page: open it there
+    const moved = Object.values(useAuthored.getState().drafts).find((d) => d.movedFrom === id);
+    if (moved) return go(`/help/write/${moved.id}`);
     const live = guideById(id);
     if (live && !live.sample) saveDraft(structuredClone(live));
     else go(`/help?new=1&page=${id}`);
@@ -125,6 +133,29 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
   const checks = readiness(draft);
   const ready = checks.every((c) => c.ok);
   const live = published ?? (guideById(id)?.sample === false ? guideById(id) : undefined);
+  // moved here from a page where it's live: it stays there until this is published
+  const from = draft.movedFrom ? featureBySlug(draft.movedFrom) : undefined;
+  const liveElsewhere = !!from && guideById(from.slug)?.sample === false;
+  const editing = !!live || liveElsewhere;
+  const moveTo = (to: Feature, quiet = false) => {
+    const was = f;
+    const sameAsSuggested = (t: string) => [`Manage ${was.name}`, GUIDE_TITLE(was.slug)].includes(t.trim());
+    const next: Guide = {
+      ...draft,
+      id: to.slug,
+      // a new guide still on its suggested title takes the new page's; a live guide keeps the title it has
+      title: !editing && sameAsSuggested(draft.title) ? GUIDE_TITLE(to.slug) || `Manage ${to.name}` : draft.title,
+      // the outline's own words follow the page; anything the writer typed stays
+      sections: draft.sections.map((s) => ({
+        ...s,
+        title: s.title === `Open ${was.name}` ? `Open ${to.name}` : s.title,
+        hint: s.hint?.replaceAll(was.name, to.name).replaceAll(groupById(was.group)!.name, groupById(to.group)!.name),
+      })),
+    };
+    leaving.current = true;
+    moveDraft(id, next);
+    go(quiet ? `/help/write/${to.slug}` : `/help/write/${to.slug}?moved=${id}`);
+  };
   const { frames, chapters } = guideFrames(draft);
   // a pasted doc: text that stands on its own, with steps only if the writer wants them
   const pasted = draft.body !== undefined;
@@ -171,7 +202,7 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
   return (
     <div className="c-page">
       <PageBar
-        crumbs={[{ label: 'Help Library', to: '/help' }, { label: g.name, to: `/help?cat=${g.id}` }, live ? { label: f.name, to: `/help/${id}` } : { label: f.name }, { label: live ? 'Editing' : 'New guide' }]}
+        crumbs={[{ label: 'Help Library', to: '/help' }, { label: g.name, to: `/help?cat=${g.id}` }, live ? { label: f.name, to: `/help/${id}` } : { label: f.name }, { label: editing ? 'Editing' : 'New guide' }]}
         howto={false}
       >
         <SavedAt at={savedAt} />
@@ -179,7 +210,7 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
           Preview
         </button>
         <button className="ge-publish" disabled={!ready} onClick={goLive} title={ready ? undefined : 'Finish the list on the right first'}>
-          {live ? 'Publish changes' : 'Publish'}
+          {editing ? 'Publish changes' : 'Publish'}
         </button>
       </PageBar>
 
@@ -285,16 +316,24 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
             <p className="dt-t">Status</p>
             <p className="ge-status">
               <span className="ge-chip">Draft</span>
-              {live ? 'The live guide stays as it is until you publish.' : 'Only you can see this until you publish.'}
+              {live
+                ? 'The live guide stays as it is until you publish.'
+                : liveElsewhere
+                  ? `It stays live on ${from!.name} until you publish. Then it moves here.`
+                  : 'Only you can see this until you publish.'}
             </p>
           </section>
           <section>
             <p className="dt-t">Where people find it</p>
             <ul className="ge-reach">
-              <li>
-                <Fa icon={faCircleQuestion} size={13} />
-                The question mark on {f.name}
-              </li>
+              <Placement
+                f={f}
+                drafts={Object.keys(useAuthored.getState().drafts)}
+                points={draft.sections.some((s) => s.where)}
+                moved={route.q.get('moved')}
+                onMove={moveTo}
+                onUndo={(back) => moveTo(back, true)}
+              />
               <li>
                 <Fa icon={faBookOpen} size={13} />
                 Help Library, in {g.name}
@@ -330,22 +369,22 @@ export function GuideEditor({ route, id }: { route: Route; id: string }) {
           <section className="ge-rail-end">
             {confirmDiscard ? (
               <p className="ge-confirm">
-                {live ? 'Throw away your changes?' : 'Delete this draft?'}
+                {editing ? 'Throw away your changes?' : 'Delete this draft?'}
                 <button
                   className="is-danger"
                   onClick={() => {
                     leaving.current = true;
                     discard(id);
-                    go(live ? `/help/${id}` : '/help');
+                    go(live ? `/help/${id}` : liveElsewhere ? `/help/${from!.slug}` : '/help');
                   }}
                 >
-                  {live ? 'Throw away' : 'Delete'}
+                  {editing ? 'Throw away' : 'Delete'}
                 </button>
                 <button onClick={() => setConfirmDiscard(false)}>Keep</button>
               </p>
             ) : (
               <button className="ge-discard" onClick={() => setConfirmDiscard(true)}>
-                {live ? 'Throw away changes' : 'Delete draft'}
+                {editing ? 'Throw away changes' : 'Delete draft'}
               </button>
             )}
           </section>
@@ -1085,5 +1124,90 @@ function SplitHint({ heads, onSplit }: { heads: number; onSplit: () => void }) {
       <Fa icon={faCircleInfo} size={13} />
       This goes live as one page of text. To split it into steps later, give each step a heading.
     </p>
+  );
+}
+
+/* ---------- which CMS page the guide belongs to ---------- */
+function Placement({
+  f,
+  drafts,
+  points,
+  moved,
+  onMove,
+  onUndo,
+}: {
+  f: Feature;
+  drafts: string[];
+  points: boolean;
+  moved: string | null;
+  onMove: (to: Feature) => void;
+  onUndo: (back: Feature) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState('');
+  const back = moved ? featureBySlug(moved) : undefined;
+  const target = to ? featureBySlug(to) : undefined;
+  return (
+    <>
+      <li className="ge-place">
+        <Fa icon={faCircleQuestion} size={13} />
+        <span>
+          The question mark on <b>{f.name}</b>
+        </span>
+        {!open && (
+          <button className="ge-link" onClick={() => setOpen(true)}>
+            Change
+          </button>
+        )}
+      </li>
+      {back && !open && (
+        <li className="ge-moved" role="status">
+          Moved from {back.name}.
+          <button onClick={() => onUndo(back)}>Undo</button>
+        </li>
+      )}
+      {open && (
+        <li className="ge-move">
+          <select className="ge-select" value={to} onChange={(e) => setTo(e.target.value)} autoFocus aria-label="Move this guide to">
+            <option value="" disabled>
+              Move it to…
+            </option>
+            {GROUPS.map((g) => (
+              <optgroup key={g.id} label={g.name}>
+                {g.features.map((x) => {
+                  const here = x.slug === f.slug;
+                  const taken = !here && (guideById(x.slug)?.sample === false || drafts.includes(x.slug));
+                  return (
+                    <option key={x.slug} value={x.slug} disabled={here || taken}>
+                      {x.name}
+                      {here ? '  (here now)' : taken ? '  (has a guide)' : ''}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
+          </select>
+          <p className="ge-move-hint">
+            {target
+              ? `The question mark on ${target.name} will open it` + (target.group === f.group ? '.' : `, and it moves to ${groupById(target.group)!.name} in the library.`)
+              : 'One guide per page, so pages that have one are off the list.'}
+            {points && ' Steps that point at a screen keep pointing there.'}
+          </p>
+          <div className="ge-move-acts">
+            <button className="ge-move-go" disabled={!target} onClick={() => target && onMove(target)}>
+              Move
+            </button>
+            <button
+              onClick={() => {
+                setOpen(false);
+                setTo('');
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </li>
+      )}
+    </>
   );
 }

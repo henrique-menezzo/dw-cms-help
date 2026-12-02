@@ -14,7 +14,9 @@ import { DocsNav } from './DocsNav';
 export function GuidePage({ route, id }: { route: Route; id: string }) {
   useAuthoredVersion();
   const guide = guideById(id);
-  const hasDraft = useAuthored((s) => !!s.drafts[id]);
+  // its draft, here or moved to another page
+  const draftId = useAuthored((s) => (s.drafts[id] ? id : (Object.values(s.drafts).find((d) => d.movedFrom === id)?.id ?? null)));
+  const hasDraft = !!draftId;
   const previewing = useAuthored((s) => s.preview === id);
   const justPublished = route.q.get('published') === '1';
   const target = route.parts[2];
@@ -67,7 +69,7 @@ export function GuidePage({ route, id }: { route: Route; id: string }) {
     <div className="c-page">
       <PageBar crumbs={[{ label: 'Help Library', to: '/help' }, { label: g.name, to: `/help?cat=${g.id}` }, { label: f.name }]} howto={false}>
         {!guide.sample && !previewing && (
-          <button className="pb-copy" onClick={() => go(`/help/write/${id}`)}>
+          <button className="pb-copy" onClick={() => go(`/help/write/${draftId ?? id}`)}>
             <Fa icon={faPen} size={11} />
             {hasDraft ? 'Edit draft' : 'Edit'}
           </button>
@@ -106,7 +108,7 @@ export function GuidePage({ route, id }: { route: Route; id: string }) {
           {guide.sample ? (
             <>
               <SampleNote guide={guide} onExample={() => go('/help/movies')}>
-                <button className="g-sample-write" onClick={() => go(hasDraft ? `/help/write/${id}` : `/help?new=1&page=${id}`)}>
+                <button className="g-sample-write" onClick={() => go(draftId ? `/help/write/${draftId}` : `/help?new=1&page=${id}`)}>
                   <Fa icon={faPen} size={11} />
                   {hasDraft ? 'Keep writing this guide' : 'Write this guide'}
                 </button>

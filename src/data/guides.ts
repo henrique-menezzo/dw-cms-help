@@ -43,6 +43,8 @@ export type Guide = {
   sections: Section[];
   /** a guide pasted from a doc: text that sits above the steps, or the whole guide when it has none */
   body?: Block[];
+  /** a draft moved to another page: the page whose live guide it replaces when it's published */
+  movedFrom?: string;
   recap?: string[];
   outro?: { emoji: string; title: string; text: string };
   related: string[];
@@ -405,7 +407,11 @@ export const GUIDES: Guide[] = FEATURES.map((f, i) => {
 export const guideById = (id: string): Guide | undefined => {
   const a = useAuthored.getState();
   if (a.preview === id && a.drafts[id]) return a.drafts[id];
-  return a.published[id] ?? GUIDES.find((g) => g.id === id);
+  if (a.published[id]) return a.published[id];
+  const base = GUIDES.find((g) => g.id === id);
+  // its guide moved to another page: this page is back to having none
+  if (base && a.retired[id]) return { ...base, sample: true, sections: [], body: undefined, outro: undefined };
+  return base;
 };
 export const allGuides = (): Guide[] => GUIDES.map((g) => guideById(g.id)!);
 

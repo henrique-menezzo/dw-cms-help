@@ -1217,3 +1217,101 @@ html.is-picking [data-help] {
   letter-spacing: inherit;
   text-transform: none;
 }
+
+/* ================= which page the guide is on, and moving it ================= */
+.ge-reach li.ge-place {
+  align-items: flex-start;
+}
+.ge-place svg {
+  margin-top: 3px;
+}
+.ge-place > span {
+  flex: 1;
+  min-width: 0;
+}
+.ge-place b {
+  font-weight: 600;
+  color: var(--d-ink);
+}
+.ge-place .ge-link {
+  height: 24px;
+  margin: -2px -8px 0 0;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+.ge-reach li.ge-moved {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 0;
+  margin: 2px 0 6px 24px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: #e9f4ec;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2f6b3c;
+  animation: fade 0.2s ease;
+}
+.ge-moved button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--d-ink);
+}
+.ge-reach li.ge-move {
+  display: block;
+  margin: 6px 0 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--d-card);
+  animation: fade 0.15s ease;
+}
+.ge-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  font-size: 13.5px;
+  color: var(--d-ink);
+  cursor: pointer;
+}
+.ge-move-hint {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--d-muted);
+}
+.ge-move-acts {
+  margin-top: 12px;
+  display: flex;
+  gap: 6px;
+}
+.ge-move-acts button {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-ink);
+}
+.ge-move-acts button:hover {
+  background: #fff;
+}
+.ge-move-acts .ge-move-go {
+  background: #1f2027;
+  color: #fff;
+}
+.ge-move-acts .ge-move-go:hover {
+  background: #000;
+}
+.ge-move-acts .ge-move-go:disabled {
+  background: #cfcdc9;
+  cursor: not-allowed;
+}
