@@ -54,7 +54,7 @@ export function NewGuide({ page, onClose }: { page?: string | null; onClose: () 
         <span className="f-label">
           CMS page <i>*</i>
         </span>
-        <select className="f-input ng-select" value={slug} onChange={(e) => setSlug(e.target.value)} autoFocus={!page}>
+        <select required className="f-input ng-select" value={slug} onChange={(e) => setSlug(e.target.value)} autoFocus={!page}>
           <option value="" disabled>
             Choose a page
           </option>

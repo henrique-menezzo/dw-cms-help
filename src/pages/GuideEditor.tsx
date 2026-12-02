@@ -1168,7 +1168,7 @@ function Placement({
       )}
       {open && (
         <li className="ge-move">
-          <select className="ge-select" value={to} onChange={(e) => setTo(e.target.value)} autoFocus aria-label="Move this guide to">
+          <select required className="ge-select" value={to} onChange={(e) => setTo(e.target.value)} autoFocus aria-label="Move this guide to">
             <option value="" disabled>
               Move it to…
             </option>
